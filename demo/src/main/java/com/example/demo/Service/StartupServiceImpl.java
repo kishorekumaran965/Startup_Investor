@@ -269,16 +269,24 @@ public class StartupServiceImpl implements StartupService {
     private void applyFinancialsFromDTO(Startup startup, StartupRequestDTO dto) {
         if (dto.getPreMoneyValuation() != null) {
             startup.setPreMoneyValuation(dto.getPreMoneyValuation());
-            if (dto.getCompanyValuation() == null) {
-                startup.setCompanyValuation(dto.getPreMoneyValuation());
+            startup.setCompanyValuation(dto.getPreMoneyValuation());
+        } else if (dto.getCompanyValuation() != null) {
+            startup.setCompanyValuation(dto.getCompanyValuation());
+            if (startup.getPreMoneyValuation() == null) {
+                startup.setPreMoneyValuation(dto.getCompanyValuation());
             }
         }
+
         if (dto.getPreviousFundingReceived() != null) {
             startup.setPreviousFundingReceived(dto.getPreviousFundingReceived());
-            if (dto.getTotalFundingRaised() == null) {
-                startup.setTotalFundingRaised(dto.getPreviousFundingReceived());
+            startup.setTotalFundingRaised(dto.getPreviousFundingReceived());
+        } else if (dto.getTotalFundingRaised() != null) {
+            startup.setTotalFundingRaised(dto.getTotalFundingRaised());
+            if (startup.getPreviousFundingReceived() == null) {
+                startup.setPreviousFundingReceived(dto.getTotalFundingRaised());
             }
         }
+
         if (dto.getAnnualRevenue() != null) startup.setAnnualRevenue(dto.getAnnualRevenue());
         if (dto.getMonthlyRevenue() != null) startup.setMonthlyRevenue(dto.getMonthlyRevenue());
         if (dto.getAnnualRevenueGrowth() != null) startup.setAnnualRevenueGrowth(dto.getAnnualRevenueGrowth());
@@ -288,8 +296,6 @@ public class StartupServiceImpl implements StartupService {
         if (dto.getCashBalance() != null) startup.setCashBalance(dto.getCashBalance());
         if (dto.getMonthlyBurnRate() != null) startup.setMonthlyBurnRate(dto.getMonthlyBurnRate());
         if (dto.getRunwayMonths() != null) startup.setRunwayMonths(dto.getRunwayMonths());
-        if (dto.getTotalFundingRaised() != null) startup.setTotalFundingRaised(dto.getTotalFundingRaised());
-        if (dto.getCompanyValuation() != null) startup.setCompanyValuation(dto.getCompanyValuation());
         if (dto.getDebt() != null) startup.setDebt(dto.getDebt());
         if (dto.getCac() != null) startup.setCac(dto.getCac());
         if (dto.getLtv() != null) startup.setLtv(dto.getLtv());
@@ -300,26 +306,49 @@ public class StartupServiceImpl implements StartupService {
         if (dto.getBreakEvenStatus() != null) startup.setBreakEvenStatus(dto.getBreakEvenStatus());
         if (dto.getAvailableEquity() != null) startup.setAvailableEquity(dto.getAvailableEquity());
 
-        // Baseline assessment based on financial & stage indicators
+        // Baseline assessment based on financial & stage indicators without penalizing missing optional fields
         calculateHeuristicPotential(startup);
     }
 
     private void calculateHeuristicPotential(Startup startup) {
-        double score = 50.0; // Base score
+        boolean isEarlyStage = "IDEA".equalsIgnoreCase(startup.getStage()) || "MVP".equalsIgnoreCase(startup.getStage());
+        double score = isEarlyStage ? 55.0 : 50.0; // Early-stage ventures start with a healthy baseline
 
-        if (startup.getAnnualRevenue() != null && startup.getAnnualRevenue() > 50000) score += 10;
-        if (startup.getAnnualRevenueGrowth() != null && startup.getAnnualRevenueGrowth() > 20) score += 10;
-        if (startup.getNetProfitLoss() != null && startup.getNetProfitLoss() >= 0) score += 10;
-
-        if (startup.getRunwayMonths() != null) {
-            if (startup.getRunwayMonths() >= 12) score += 10;
-            else if (startup.getRunwayMonths() < 6) score -= 15;
+        // Revenue assessment (reward when positive, never penalize idea stage for zero/unspecified revenue)
+        if (startup.getAnnualRevenue() != null && startup.getAnnualRevenue() > 50000) {
+            score += 10;
+        } else if (startup.getMonthlyRevenue() != null && startup.getMonthlyRevenue() > 5000) {
+            score += 10;
         }
 
+        // Growth rate assessment (only when explicitly provided)
+        if (startup.getAnnualRevenueGrowth() != null) {
+            if (startup.getAnnualRevenueGrowth() > 20) score += 10;
+            else if (startup.getAnnualRevenueGrowth() < 0) score -= 10;
+        }
+
+        // Net profitability (only when explicitly provided)
+        if (startup.getNetProfitLoss() != null && startup.getNetProfitLoss() >= 0) {
+            score += 10;
+        }
+
+        // Runway assessment (only when explicitly provided)
+        if (startup.getRunwayMonths() != null) {
+            if (startup.getRunwayMonths() >= 12) score += 10;
+            else if (startup.getRunwayMonths() < 6 && !isEarlyStage) score -= 10;
+        }
+
+        // Unit economics (only when both CAC and LTV are explicitly provided and CAC > 0)
         if (startup.getCac() != null && startup.getCac() > 0 && startup.getLtv() != null) {
             double ratio = startup.getLtv() / startup.getCac();
             if (ratio >= 3.0) score += 15;
             else if (ratio < 1.0) score -= 10;
+        }
+
+        // Valuation check (reward reasonable valuation when stated)
+        Double val = startup.getPreMoneyValuation() != null ? startup.getPreMoneyValuation() : startup.getCompanyValuation();
+        if (val != null && val > 0) {
+            score += 5;
         }
 
         if (startup.getMentor() != null) score += 5;
