@@ -21,6 +21,38 @@ public class Startup {
     @Column(length = 500)
     private String name;
 
+    // --- Onboarding / Company Details ---
+    @Column(length = 255)
+    private String brandName;
+
+    @Column(length = 255)
+    private String legalCompanyName;
+
+    @Column(length = 500)
+    private String websiteUrl;
+
+    @Column(length = 100)
+    private String cityOfOperation;
+
+    @Column(length = 100)
+    private String companyType; // Private Limited, LLP, Partnership, Sole Proprietorship, Other
+
+    @Column(length = 100)
+    private String businessModel; // B2B, B2C, B2B2C, SaaS, Marketplace, Other
+
+    private Integer employeeCount;
+
+    private Double preMoneyValuation;
+
+    private Double previousFundingReceived;
+
+    // Pitch deck file storage reference
+    @Column(length = 500)
+    private String pitchDeckFileName;
+
+    @Column(length = 1000)
+    private String pitchDeckFileUrl;
+
     @Column(columnDefinition = "TEXT")
     private String description;
 

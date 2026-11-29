@@ -30,6 +30,11 @@ public class UserServiceImpl implements UserService {
         }
         dto.setProfilePhotoUrl(user.getProfilePhotoUrl());
         dto.setBio(user.getBio());
+        dto.setPhone(user.getPhone());
+        dto.setDesignation(user.getDesignation());
+        dto.setLinkedInUrl(user.getLinkedInUrl());
+        dto.setCountry(user.getCountry());
+        dto.setState(user.getState());
 
         // Convert projects to DTOs without researcher to avoid circular reference
         List<ProjectResponseDTO> projectDTOs = user.getProjects().stream()
@@ -133,6 +138,11 @@ public class UserServiceImpl implements UserService {
         if (user.getBio() != null) {
             existingUser.setBio(user.getBio());
         }
+        if (user.getPhone() != null) existingUser.setPhone(user.getPhone());
+        if (user.getDesignation() != null) existingUser.setDesignation(user.getDesignation());
+        if (user.getLinkedInUrl() != null) existingUser.setLinkedInUrl(user.getLinkedInUrl());
+        if (user.getCountry() != null) existingUser.setCountry(user.getCountry());
+        if (user.getState() != null) existingUser.setState(user.getState());
         User updated = userRepository.save(existingUser);
         return convertToDTO(updated);
     }

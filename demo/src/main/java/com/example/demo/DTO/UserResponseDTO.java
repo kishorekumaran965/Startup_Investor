@@ -20,6 +20,11 @@ public class UserResponseDTO {
     private String role;
     private String profilePhotoUrl;
     private String bio;
+    private String phone;
+    private String designation;
+    private String linkedInUrl;
+    private String country;
+    private String state;
     private List<ProjectResponseDTO> projects;
     private List<StartupResponseDTO> startups;
     private List<InvestmentResponseDTO> investments;

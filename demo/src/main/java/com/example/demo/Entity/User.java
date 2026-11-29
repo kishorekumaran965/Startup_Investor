@@ -46,6 +46,13 @@ public class User {
     @Column(length = 2000)
     private String bio;
 
+    // Contact and professional profile details
+    private String phone;
+    private String designation;
+    private String linkedInUrl;
+    private String country;
+    private String state;
+
     @JsonIgnore
     @OneToMany(mappedBy = "researcher", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<ResearchProject> projects = new ArrayList<>();

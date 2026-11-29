@@ -11,6 +11,27 @@ import lombok.Setter;
 @AllArgsConstructor
 public class StartupRequestDTO {
     private String name;
+    private String brandName;
+    private String legalCompanyName;
+    private String websiteUrl;
+    private String cityOfOperation;
+    private String companyType;
+    private String businessModel;
+    private Integer employeeCount;
+    private Double preMoneyValuation;
+    private Double previousFundingReceived;
+    private String pitchDeckFileName;
+    private String pitchDeckFileUrl;
+
+    // Founder / Contact details (submitted during onboarding)
+    private String founderName;
+    private String founderEmail;
+    private String founderPhone;
+    private String founderRole;
+    private String founderLinkedIn;
+    private String country;
+    private String state;
+
     private String description;
 
     // Accept both "industry" (frontend) and "sector" (legacy)

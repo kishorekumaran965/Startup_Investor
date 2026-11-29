@@ -75,6 +75,16 @@ export const startupsApi = {
     getFundings: (id) => api.get(`/startups/${id}/fundings`),
     assignMentor: (id, mentorId) => api.put(`/startups/${id}/mentor/${mentorId}`),
     evaluateAi: (id) => api.post(`/startups/${id}/evaluate-ai`),
+    uploadPitchDeck: (file) => {
+        const formData = new FormData();
+        formData.append('file', file);
+        const token = localStorage.getItem('token');
+        return fetch(`${BASE_URL}/startups/upload-pitch-deck`, {
+            method: 'POST',
+            headers: token ? { Authorization: `Bearer ${token.trim()}` } : {},
+            body: formData,
+        }).then(handleResponse);
+    },
 };
 
 // Funding Applications

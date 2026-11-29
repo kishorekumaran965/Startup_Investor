@@ -16,6 +16,17 @@ import java.util.List;
 public class StartupResponseDTO {
     private Long id;
     private String name;
+    private String brandName;
+    private String legalCompanyName;
+    private String websiteUrl;
+    private String cityOfOperation;
+    private String companyType;
+    private String businessModel;
+    private Integer employeeCount;
+    private Double preMoneyValuation;
+    private Double previousFundingReceived;
+    private String pitchDeckFileName;
+    private String pitchDeckFileUrl;
     private String description;
     private String sector;
     private String industry; // alias for sector, returned for frontend compatibility

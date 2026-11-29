@@ -32,6 +32,17 @@ public class StartupServiceImpl implements StartupService {
         StartupResponseDTO dto = new StartupResponseDTO();
         dto.setId(startup.getId());
         dto.setName(startup.getName());
+        dto.setBrandName(startup.getBrandName());
+        dto.setLegalCompanyName(startup.getLegalCompanyName());
+        dto.setWebsiteUrl(startup.getWebsiteUrl());
+        dto.setCityOfOperation(startup.getCityOfOperation());
+        dto.setCompanyType(startup.getCompanyType());
+        dto.setBusinessModel(startup.getBusinessModel());
+        dto.setEmployeeCount(startup.getEmployeeCount());
+        dto.setPreMoneyValuation(startup.getPreMoneyValuation());
+        dto.setPreviousFundingReceived(startup.getPreviousFundingReceived());
+        dto.setPitchDeckFileName(startup.getPitchDeckFileName());
+        dto.setPitchDeckFileUrl(startup.getPitchDeckFileUrl());
         dto.setDescription(startup.getDescription());
         dto.setSector(startup.getSector());
         dto.setIndustry(startup.getSector()); // alias for frontend
@@ -135,13 +146,58 @@ public class StartupServiceImpl implements StartupService {
                 .orElseThrow(() -> new RuntimeException("User not found with ID: " + founderId));
 
         Startup startup = new Startup();
-        startup.setName(dto.getName());
+        String primaryName = dto.getBrandName() != null && !dto.getBrandName().trim().isEmpty() 
+                ? dto.getBrandName().trim() 
+                : dto.getName();
+        startup.setName(primaryName);
+        startup.setBrandName(dto.getBrandName() != null ? dto.getBrandName() : primaryName);
+        startup.setLegalCompanyName(dto.getLegalCompanyName());
+        startup.setWebsiteUrl(dto.getWebsiteUrl());
+        startup.setCityOfOperation(dto.getCityOfOperation());
+        startup.setCompanyType(dto.getCompanyType());
+        startup.setBusinessModel(dto.getBusinessModel());
+        startup.setEmployeeCount(dto.getEmployeeCount());
+        startup.setPreMoneyValuation(dto.getPreMoneyValuation());
+        startup.setPreviousFundingReceived(dto.getPreviousFundingReceived());
+        startup.setPitchDeckFileName(dto.getPitchDeckFileName());
+        startup.setPitchDeckFileUrl(dto.getPitchDeckFileUrl());
+
         startup.setDescription(dto.getDescription());
         startup.setSector(dto.getResolvedSector());
         startup.setStage(dto.getStage());
         startup.setFundingGoal(dto.getFundingGoal());
         startup.setFounder(user);
         applyFinancialsFromDTO(startup, dto);
+
+        // Update founder personal & professional details if provided in onboarding
+        boolean userUpdated = false;
+        if (dto.getFounderName() != null && !dto.getFounderName().trim().isEmpty()) {
+            user.setName(dto.getFounderName().trim());
+            userUpdated = true;
+        }
+        if (dto.getFounderPhone() != null && !dto.getFounderPhone().trim().isEmpty()) {
+            user.setPhone(dto.getFounderPhone().trim());
+            userUpdated = true;
+        }
+        if (dto.getFounderRole() != null && !dto.getFounderRole().trim().isEmpty()) {
+            user.setDesignation(dto.getFounderRole().trim());
+            userUpdated = true;
+        }
+        if (dto.getFounderLinkedIn() != null && !dto.getFounderLinkedIn().trim().isEmpty()) {
+            user.setLinkedInUrl(dto.getFounderLinkedIn().trim());
+            userUpdated = true;
+        }
+        if (dto.getCountry() != null && !dto.getCountry().trim().isEmpty()) {
+            user.setCountry(dto.getCountry().trim());
+            userUpdated = true;
+        }
+        if (dto.getState() != null && !dto.getState().trim().isEmpty()) {
+            user.setState(dto.getState().trim());
+            userUpdated = true;
+        }
+        if (userUpdated) {
+            userRepository.save(user);
+        }
 
         Startup saved = startupRepository.save(startup);
 
@@ -184,11 +240,26 @@ public class StartupServiceImpl implements StartupService {
             startup.setFounder(user);
         }
 
-        startup.setName(dto.getName());
-        startup.setDescription(dto.getDescription());
-        startup.setSector(dto.getResolvedSector());
-        startup.setStage(dto.getStage());
-        startup.setFundingGoal(dto.getFundingGoal());
+        String primaryName = dto.getBrandName() != null && !dto.getBrandName().trim().isEmpty() 
+                ? dto.getBrandName().trim() 
+                : dto.getName();
+        if (primaryName != null) startup.setName(primaryName);
+        if (dto.getBrandName() != null) startup.setBrandName(dto.getBrandName());
+        if (dto.getLegalCompanyName() != null) startup.setLegalCompanyName(dto.getLegalCompanyName());
+        if (dto.getWebsiteUrl() != null) startup.setWebsiteUrl(dto.getWebsiteUrl());
+        if (dto.getCityOfOperation() != null) startup.setCityOfOperation(dto.getCityOfOperation());
+        if (dto.getCompanyType() != null) startup.setCompanyType(dto.getCompanyType());
+        if (dto.getBusinessModel() != null) startup.setBusinessModel(dto.getBusinessModel());
+        if (dto.getEmployeeCount() != null) startup.setEmployeeCount(dto.getEmployeeCount());
+        if (dto.getPreMoneyValuation() != null) startup.setPreMoneyValuation(dto.getPreMoneyValuation());
+        if (dto.getPreviousFundingReceived() != null) startup.setPreviousFundingReceived(dto.getPreviousFundingReceived());
+        if (dto.getPitchDeckFileName() != null) startup.setPitchDeckFileName(dto.getPitchDeckFileName());
+        if (dto.getPitchDeckFileUrl() != null) startup.setPitchDeckFileUrl(dto.getPitchDeckFileUrl());
+
+        if (dto.getDescription() != null) startup.setDescription(dto.getDescription());
+        if (dto.getResolvedSector() != null) startup.setSector(dto.getResolvedSector());
+        if (dto.getStage() != null) startup.setStage(dto.getStage());
+        if (dto.getFundingGoal() != null) startup.setFundingGoal(dto.getFundingGoal());
         applyFinancialsFromDTO(startup, dto);
 
         Startup saved = startupRepository.save(startup);
@@ -196,6 +267,18 @@ public class StartupServiceImpl implements StartupService {
     }
 
     private void applyFinancialsFromDTO(Startup startup, StartupRequestDTO dto) {
+        if (dto.getPreMoneyValuation() != null) {
+            startup.setPreMoneyValuation(dto.getPreMoneyValuation());
+            if (dto.getCompanyValuation() == null) {
+                startup.setCompanyValuation(dto.getPreMoneyValuation());
+            }
+        }
+        if (dto.getPreviousFundingReceived() != null) {
+            startup.setPreviousFundingReceived(dto.getPreviousFundingReceived());
+            if (dto.getTotalFundingRaised() == null) {
+                startup.setTotalFundingRaised(dto.getPreviousFundingReceived());
+            }
+        }
         if (dto.getAnnualRevenue() != null) startup.setAnnualRevenue(dto.getAnnualRevenue());
         if (dto.getMonthlyRevenue() != null) startup.setMonthlyRevenue(dto.getMonthlyRevenue());
         if (dto.getAnnualRevenueGrowth() != null) startup.setAnnualRevenueGrowth(dto.getAnnualRevenueGrowth());
