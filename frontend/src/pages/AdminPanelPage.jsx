@@ -198,10 +198,8 @@ export default function AdminPanelPage() {
         { key: 'overview', label: '📊 Overview' },
         { key: 'users', label: '👥 Users' },
         { key: 'investors', label: '💼 Investors' },
-        { key: 'researchers', label: '🔬 Researchers' },
         { key: 'startups', label: '🚀 Startups' },
         { key: 'applications', label: '💰 Applications' },
-        { key: 'mentors', label: '🎓 Mentors' },
         { key: 'announcements', label: '📢 Announcements' },
     ];
 
@@ -516,7 +514,7 @@ export default function AdminPanelPage() {
                             <div className="form-group" style={{ marginBottom: 20 }}>
                                 <label className="form-label">Recipient Group</label>
                                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                                    {['ALL', 'STARTUP', 'INVESTOR', 'MENTOR', 'RESEARCHER', 'ADMIN'].map(r => (
+                                    {['ALL', 'STARTUP', 'INVESTOR', 'ADMIN'].map(r => (
                                         <button 
                                             key={r} 
                                             className={`btn btn-sm ${broadcastRole === r ? 'btn-primary' : 'btn-secondary'}`} 

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { startupsApi, fundingAppApi, usersApi, notificationsApi, mentorsApi, projectsApi } from '../api';
+import { startupsApi, fundingAppApi, usersApi, notificationsApi, mentorsApi, projectsApi, financialApi } from '../api';
 import {
     Chart as ChartJS,
     ArcElement, Tooltip, Legend,
@@ -35,10 +36,10 @@ const ROLE_LABELS = {
 // role → quick action links
 const QUICK_LINKS = {
     STARTUP: [
+        { label: 'Financial Management', href: '/financials' },
+        { label: 'Health & Risk AI', href: '/financial-intelligence' },
         { label: 'My Ideas', href: '/my-ideas' },
         { label: 'Apply for Funding', href: '/funding-applications' },
-        { label: 'Find a Mentor', href: '/mentors' },
-        { label: 'Notifications', href: '/notifications' },
     ],
     INVESTOR: [
         { label: 'Explore Startups', href: '/explore' },
@@ -75,12 +76,15 @@ function greeting() {
 
 export default function DashboardPage() {
     const { user } = useAuth();
+    const navigate = useNavigate();
 
     const [stats, setStats] = useState({ startups: 0, applications: 0, users: 0, pending: 0, approved: 0, rejected: 0, notifications: 0 });
     const [startups, setStartups] = useState([]);
+    const [selectedStartupId, setSelectedStartupId] = useState('');
     const [applications, setApplications] = useState([]);
     const [pendingMentors, setPendingMentors] = useState(0);
     const [researchStats, setResearchStats] = useState({ projects: 0, patents: 0 });
+    const [financialOverview, setFinancialOverview] = useState(null);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
@@ -101,6 +105,12 @@ export default function DashboardPage() {
                 s = await usersApi.getStartups(user.id).catch(() => []);
                 const perStartup = await Promise.all(s.map(st => fundingAppApi.getByStartup(st.id).catch(() => [])));
                 a = perStartup.flat();
+                if (s.length > 0) {
+                    const initialId = String(s[0].id);
+                    setSelectedStartupId(initialId);
+                    const ov = await financialApi.getOverview(initialId, 'ALL').catch(() => null);
+                    setFinancialOverview(ov);
+                }
             } else if (user.role === 'INVESTOR') {
                 [s, a] = await Promise.all([
                     startupsApi.getAll().catch(() => []),
@@ -301,6 +311,68 @@ export default function DashboardPage() {
                             <StatCard icon="OK" value="Active" label="Your status" color="rgba(61,186,120,0.15)" />
                         </>}
                     </div>
+
+                    {/* Financial Health Widget for Startup Founders */}
+                    {user?.role === 'STARTUP' && startups.length > 0 && (
+                        <div className="card" style={{ marginTop: 18, marginBottom: 18, borderLeft: '3px solid var(--teal)' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 14 }}>
+                                <div>
+                                    <div className="section-title" style={{ marginBottom: 2 }}>
+                                        💹 Financial Overview {financialOverview?.startupName ? `— ${financialOverview.startupName}` : ''}
+                                    </div>
+                                    <div className="section-subtitle">Real-time cash flow, burn rate & runway</div>
+                                </div>
+                                <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                                    {startups.length > 1 && (
+                                        <select
+                                            className="form-select"
+                                            style={{ minWidth: 180, padding: '7px 12px', fontSize: 13 }}
+                                            value={selectedStartupId}
+                                            onChange={async (e) => {
+                                                const newId = e.target.value;
+                                                setSelectedStartupId(newId);
+                                                const ov = await financialApi.getOverview(newId, 'ALL').catch(() => null);
+                                                setFinancialOverview(ov);
+                                            }}
+                                        >
+                                            {startups.map((st) => (
+                                                <option key={st.id} value={st.id}>{st.name}</option>
+                                            ))}
+                                        </select>
+                                    )}
+                                    <button
+                                        className="btn btn-primary"
+                                        style={{ padding: '8px 16px', fontSize: 13 }}
+                                        onClick={() => navigate(`/financials?startupId=${selectedStartupId}`)}
+                                    >
+                                        Manage Finances →
+                                    </button>
+                                </div>
+                            </div>
+                            {financialOverview && (
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 }}>
+                                    <div style={{ padding: 12, borderRadius: 8, background: 'rgba(255,255,255,0.02)', border: '1px solid var(--border)' }}>
+                                        <div style={{ fontSize: 11, color: 'var(--text-3)' }}>TOTAL REVENUE</div>
+                                        <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--green)' }}>₹{Number(financialOverview.totalRevenue || 0).toLocaleString('en-IN')}</div>
+                                    </div>
+                                    <div style={{ padding: 12, borderRadius: 8, background: 'rgba(255,255,255,0.02)', border: '1px solid var(--border)' }}>
+                                        <div style={{ fontSize: 11, color: 'var(--text-3)' }}>TOTAL EXPENSES</div>
+                                        <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--violet)' }}>₹{Number(financialOverview.totalExpenses || 0).toLocaleString('en-IN')}</div>
+                                    </div>
+                                    <div style={{ padding: 12, borderRadius: 8, background: 'rgba(255,255,255,0.02)', border: '1px solid var(--border)' }}>
+                                        <div style={{ fontSize: 11, color: 'var(--text-3)' }}>CASH BALANCE</div>
+                                        <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--teal)' }}>₹{Number(financialOverview.currentCashBalance || 0).toLocaleString('en-IN')}</div>
+                                    </div>
+                                    <div style={{ padding: 12, borderRadius: 8, background: 'rgba(255,255,255,0.02)', border: '1px solid var(--border)' }}>
+                                        <div style={{ fontSize: 11, color: 'var(--text-3)' }}>ESTIMATED RUNWAY</div>
+                                        <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--amber)' }}>
+                                            {financialOverview.estimatedRunwayMonths != null ? `${financialOverview.estimatedRunwayMonths} Mo` : '∞ Positive'}
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    )}
 
                     {/* Charts */}
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 18, marginTop: 8 }}>

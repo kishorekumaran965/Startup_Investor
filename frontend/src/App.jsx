@@ -27,6 +27,8 @@ import ChangePasswordPage from './pages/ChangePasswordPage';
 import UserProfileViewPage from './pages/UserProfileViewPage';
 import StartupTimelinePage from './pages/StartupTimelinePage';
 import AiAdvisorPage from './pages/AiAdvisorPage';
+import FinancialManagementPage from './pages/FinancialManagementPage';
+import FinancialIntelligencePage from './pages/FinancialIntelligencePage';
 
 // Spinner for initial auth check
 function SplashLoader() {
@@ -121,22 +123,14 @@ function AppRoutes() {
                     <Route path="/my-ideas" element={<MyIdeasPage />} />
                 </Route>
 
-                {/* Explore - investors, researchers, mentors */}
-                <Route element={<RoleRoute roles={['INVESTOR', 'RESEARCHER', 'MENTOR']} />}>
+                {/* Explore - investors */}
+                <Route element={<RoleRoute roles={['INVESTOR']} />}>
                     <Route path="/explore" element={<ExplorePage />} />
                 </Route>
 
                 {/* My Investments - investors only */}
                 <Route element={<RoleRoute roles={['INVESTOR']} />}>
                     <Route path="/my-investments" element={<MyInvestmentsPage />} />
-                </Route>
-
-                {/* Mentors - anyone who can see them */}
-                <Route path="/mentors" element={<MentorsPage />} />
-
-                {/* Research - researchers only */}
-                <Route element={<RoleRoute roles={['RESEARCHER']} />}>
-                    <Route path="/research" element={<ResearchPage />} />
                 </Route>
 
                 {/* Common routes for all authenticated users */}
@@ -151,9 +145,11 @@ function AppRoutes() {
                 <Route path="/change-password" element={<ChangePasswordPage />} />
                 <Route path="/users/:userId" element={<UserProfileViewPage />} />
 
-                {/* AI Advisor - startup founders and admin */}
+                {/* AI Advisor & Financial Management - startup founders and admin */}
                 <Route element={<RoleRoute roles={['STARTUP', 'ADMIN']} />}>
                     <Route path="/ai-advisor" element={<AiAdvisorPage />} />
+                    <Route path="/financials" element={<FinancialManagementPage />} />
+                    <Route path="/financial-intelligence" element={<FinancialIntelligencePage />} />
                 </Route>
 
                 {/* AI Advisor - STARTUP and ADMIN */}

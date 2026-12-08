@@ -109,7 +109,7 @@ export default function StartupsPage() {
                     <h1 className="hero-title" style={{ fontSize: '28px', marginBottom: '4px' }}>🚀 Startups Ecosystem</h1>
                     <p className="hero-subtitle" style={{ fontSize: '14px', color: 'var(--text-3)' }}>Discover, track, and manage high-growth ventures.</p>
                 </div>
-                {user?.role !== 'ADMIN' && (
+                {user?.role === 'STARTUP' && (
                     <button id="new-startup-btn" className="btn btn-primary" style={{ padding: '12px 24px' }} onClick={() => { setSelected(null); setShowModal(true); }}>
                         🚀 Register New Startup
                     </button>

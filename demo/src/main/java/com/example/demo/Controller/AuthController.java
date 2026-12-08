@@ -51,12 +51,7 @@ public class AuthController {
                 User savedUser = userRepository.save(user);
 
                 // Create associated profiles for specific roles
-                if (user.getRole() == Role.MENTOR) {
-                        Mentor mentor = new Mentor();
-                        mentor.setUser(savedUser);
-                        mentor.setStatus("PENDING");
-                        mentorRepository.save(mentor);
-                } else if (user.getRole() == Role.INVESTOR) {
+                if (user.getRole() == Role.INVESTOR) {
                         InvestorProfile investor = new InvestorProfile();
                         investor.setUser(savedUser);
                         investorProfileRepository.save(investor);

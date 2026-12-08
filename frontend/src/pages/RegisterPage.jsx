@@ -7,8 +7,6 @@ import { authApi } from '../api';
 const ROLES = [
     { value: 'STARTUP', label: 'Startup Founder', desc: 'Build and pitch your idea' },
     { value: 'INVESTOR', label: 'Investor', desc: 'Back promising startups' },
-    { value: 'MENTOR', label: 'Mentor', desc: 'Help founders grow' },
-    { value: 'RESEARCHER', label: 'Researcher', desc: 'Commercialize your research' },
 ];
 
 export default function RegisterPage() {
@@ -74,7 +72,7 @@ export default function RegisterPage() {
                 </div>
 
                 <h1 className="auth-title">Create your account</h1>
-                <p className="auth-sub">Join a growing network of founders, investors, and mentors.</p>
+                <p className="auth-sub">Join a growing network of founders and investors.</p>
 
                 {error && <div className="alert alert-error">&#9888; {error}</div>}
 

@@ -254,3 +254,87 @@ export const aiApi = {
     getConversation: (id) => api.get(`/ai/conversations/${id}`),
     deleteConversation: (id) => api.del(`/ai/conversations/${id}`),
 };
+
+// Financial Management Module
+export const financialApi = {
+    getOverview: (startupId, period = 'ALL') => api.get(`/financial/overview/${startupId}?period=${period}`),
+    updateOpeningBalance: (startupId, initialCashBalance) => api.put(`/financial/opening-balance/${startupId}`, { initialCashBalance }),
+
+    // Income
+    getIncomes: (startupId) => api.get(`/financial/income/${startupId}`),
+    addIncome: (data) => api.post('/financial/income', data),
+    updateIncome: (id, data) => api.put(`/financial/income/${id}`, data),
+    deleteIncome: (id) => api.del(`/financial/income/${id}`),
+
+    // Expenses
+    getExpenses: (startupId) => api.get(`/financial/expenses/${startupId}`),
+    addExpense: (data) => api.post('/financial/expenses', data),
+    updateExpense: (id, data) => api.put(`/financial/expenses/${id}`, data),
+    deleteExpense: (id) => api.del(`/financial/expenses/${id}`),
+    uploadReceipt: (expenseId, file) => {
+        const formData = new FormData();
+        formData.append('file', file);
+        const token = localStorage.getItem('token');
+        return fetch(`${BASE_URL}/financial/expenses/${expenseId}/receipt`, {
+            method: 'POST',
+            headers: { ...(token ? { Authorization: `Bearer ${token.trim()}` } : {}) },
+            body: formData,
+        }).then(handleResponse);
+    },
+    downloadReceipt: (expenseId) => {
+        const token = localStorage.getItem('token');
+        return fetch(`${BASE_URL}/financial/expenses/${expenseId}/receipt`, {
+            headers: { ...(token ? { Authorization: `Bearer ${token.trim()}` } : {}) },
+        }).then(res => {
+            if (!res.ok) throw new Error('Receipt download failed');
+            return res.blob();
+        });
+    },
+
+    // Reports
+    getReports: (startupId) => api.get(`/financial/reports/${startupId}`),
+    generateReport: (startupId, reportType, startDate, endDate) => {
+        const params = new URLSearchParams({ reportType });
+        if (startDate) params.append('startDate', startDate);
+        if (endDate) params.append('endDate', endDate);
+        return api.post(`/financial/reports/generate/${startupId}?${params.toString()}`);
+    },
+
+    // AI Insights
+    generateAiInsights: (startupId) => api.post(`/financial/ai-insights/${startupId}`),
+    getSavedAiInsights: (startupId) => api.get(`/financial/ai-insights/${startupId}`),
+
+    // Investor Sharing Permissions
+    getSharingPermissions: (startupId) => api.get(`/financial/sharing/${startupId}`),
+    updateSharingPermissions: (startupId, data) => api.put(`/financial/sharing/${startupId}`, data),
+    getInvestorSummary: (startupId) => api.get(`/financial/investor-summary/${startupId}`),
+};
+
+// Financial Health & Bankruptcy Risk Prediction (XGBoost + Random Forest + Linear Regression + Isolation Forest + SHAP)
+export const financialHealthApi = {
+    addRecord: (data) => api.post('/financial-health/records', data),
+    updateRecord: (id, data) => api.put(`/financial-health/records/${id}`, data),
+    getCurrentRecord: (startupId) => api.get(`/financial-health/records/current/${startupId}`),
+    getHistory: (startupId) => api.get(`/financial-health/records/history/${startupId}`),
+    analyze: (startupId) => api.post(`/financial-health/analyze/${startupId}`),
+    getLatestAnalysis: (startupId) => api.get(`/financial-health/analysis/${startupId}`),
+};
+
+// AI Financial Document Extraction
+export const financialDocumentsApi = {
+    uploadAndExtract: (startupId, files) => {
+        const formData = new FormData();
+        files.forEach((f) => formData.append('files', f));
+        const token = localStorage.getItem('token');
+        return fetch(`${BASE_URL}/financial-documents/upload/${startupId}`, {
+            method: 'POST',
+            headers: { ...(token ? { Authorization: `Bearer ${token.trim()}` } : {}) },
+            body: formData,
+        }).then(handleResponse);
+    },
+    getDocuments: (startupId) => api.get(`/financial-documents/${startupId}`),
+    getExtractions: (startupId) => api.get(`/financial-documents/extractions/${startupId}`),
+    getExtractionDetails: (extractionId) => api.get(`/financial-documents/extraction/${extractionId}`),
+    approveExtraction: (extractionId, payload) => api.post(`/financial-documents/extraction/${extractionId}/approve`, payload),
+    cancelExtraction: (extractionId) => api.post(`/financial-documents/extraction/${extractionId}/cancel`),
+};

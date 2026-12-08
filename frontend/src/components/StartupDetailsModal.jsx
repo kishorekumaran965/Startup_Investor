@@ -1,6 +1,16 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { financialApi } from '../api';
 
 export default function StartupDetailsModal({ startup, onClose, onExpressInterest, onViewTimeline, onOpenChat, isInvestor }) {
+  const [authFinSummary, setAuthFinSummary] = useState(null);
+
+  useEffect(() => {
+    if (!startup?.id || !isInvestor) return;
+    financialApi.getInvestorSummary(startup.id)
+      .then(setAuthFinSummary)
+      .catch(() => setAuthFinSummary(null));
+  }, [startup?.id, isInvestor]);
+
   if (!startup) return null;
 
   const formatCurrency = (val) => {
@@ -288,6 +298,71 @@ export default function StartupDetailsModal({ startup, onClose, onExpressInteres
               )}
             </div>
           </div>
+
+          {/* Investor Authorized Financial Summary (respecting founder's sharing permissions) */}
+          {isInvestor && authFinSummary && (
+            <div style={{ marginTop: '20px', padding: '16px', borderRadius: '12px', background: 'rgba(76, 201, 240, 0.05)', border: '1px solid rgba(76, 201, 240, 0.2)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--teal, #4cc9f0)' }}>
+                  🔐 Authorized Financial Management Summary
+                </span>
+                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted, #94a3b8)' }}>
+                  {authFinSummary.authorized ? 'Founder-Approved Metrics' : 'Restricted by Founder'}
+                </span>
+              </div>
+
+              {!authFinSummary.authorized ? (
+                <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-muted, #94a3b8)' }}>
+                  {authFinSummary.message || 'Detailed financial management metrics are private.'}
+                </p>
+              ) : (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '10px' }}>
+                  {authFinSummary.totalRevenue !== undefined && (
+                    <div style={{ background: 'rgba(255,255,255,0.03)', padding: '10px', borderRadius: '8px' }}>
+                      <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Total Revenue</div>
+                      <div style={{ fontSize: '0.98rem', fontWeight: 700, color: '#00f5d4' }}>{formatCurrency(authFinSummary.totalRevenue)}</div>
+                    </div>
+                  )}
+                  {authFinSummary.totalExpenses !== undefined && (
+                    <div style={{ background: 'rgba(255,255,255,0.03)', padding: '10px', borderRadius: '8px' }}>
+                      <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Total Expenses</div>
+                      <div style={{ fontSize: '0.98rem', fontWeight: 700, color: '#f72585' }}>{formatCurrency(authFinSummary.totalExpenses)}</div>
+                    </div>
+                  )}
+                  {authFinSummary.currentCashBalance !== undefined && (
+                    <div style={{ background: 'rgba(255,255,255,0.03)', padding: '10px', borderRadius: '8px' }}>
+                      <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Cash Balance</div>
+                      <div style={{ fontSize: '0.98rem', fontWeight: 700, color: '#4cc9f0' }}>{formatCurrency(authFinSummary.currentCashBalance)}</div>
+                    </div>
+                  )}
+                  {authFinSummary.currentCashBalance !== undefined && (
+                    <div style={{ background: 'rgba(255,255,255,0.03)', padding: '10px', borderRadius: '8px' }}>
+                      <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Est. Runway</div>
+                      <div style={{ fontSize: '0.98rem', fontWeight: 700, color: '#fff' }}>
+                        {authFinSummary.estimatedRunwayMonths != null ? `${authFinSummary.estimatedRunwayMonths} Mo` : 'Cash Positive'}
+                      </div>
+                    </div>
+                  )}
+                  {authFinSummary.netProfitLoss !== undefined && (
+                    <div style={{ background: 'rgba(255,255,255,0.03)', padding: '10px', borderRadius: '8px' }}>
+                      <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Net Profit / Loss</div>
+                      <div style={{ fontSize: '0.98rem', fontWeight: 700, color: authFinSummary.netProfitLoss >= 0 ? '#00f5d4' : '#fca311' }}>
+                        {formatCurrency(authFinSummary.netProfitLoss)}
+                      </div>
+                    </div>
+                  )}
+                  {authFinSummary.stabilityStatus && (
+                    <div style={{ background: 'rgba(255,255,255,0.03)', padding: '10px', borderRadius: '8px' }}>
+                      <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>AI Stability</div>
+                      <div style={{ fontSize: '0.98rem', fontWeight: 700, color: '#4cc9f0' }}>
+                        {authFinSummary.stabilityStatus} ({authFinSummary.stabilityScore}/100)
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Modal Actions */}

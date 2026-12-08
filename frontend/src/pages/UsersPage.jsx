@@ -30,7 +30,7 @@ export default function UsersPage() {
         fetchUsers();
     };
 
-    const roles = ['ALL', 'ADMIN', 'STARTUP', 'INVESTOR', 'MENTOR', 'RESEARCHER'];
+    const roles = ['ALL', 'ADMIN', 'STARTUP', 'INVESTOR'];
     const filtered = users.filter(u =>
         (u.name?.toLowerCase().includes(search.toLowerCase()) || u.email?.toLowerCase().includes(search.toLowerCase())) &&
         (filterRole === 'ALL' || u.role === filterRole)

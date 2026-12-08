@@ -122,6 +122,8 @@ const NAV = [
         items: [
             { to: '/startups', Icon: Icons.Rocket, label: 'Startups', roles: ['STARTUP', 'ADMIN', 'INVESTOR'] },
             { to: '/my-ideas', Icon: Icons.Lightbulb, label: 'My Ideas', roles: ['STARTUP'] },
+            { to: '/financials', Icon: Icons.BarChart, label: 'Financials', roles: ['STARTUP', 'ADMIN'] },
+            { to: '/financial-intelligence', Icon: Icons.TrendingUp, label: 'Health & Risk AI', roles: ['STARTUP', 'ADMIN'] },
             { to: '/funding-applications', Icon: Icons.DollarSign, label: 'Funding', roles: ['STARTUP', 'INVESTOR', 'ADMIN'] },
             { to: '/document-vault', Icon: Icons.Lock, label: 'Documents', roles: ['STARTUP', 'INVESTOR', 'ADMIN'] },
             { to: '/ai-advisor', Icon: Icons.Brain, label: 'AI Advisor', roles: ['STARTUP', 'ADMIN'] },
@@ -130,20 +132,8 @@ const NAV = [
     {
         section: 'Investing',
         items: [
-            { to: '/explore', Icon: Icons.Search, label: 'Explore Startups', roles: ['INVESTOR', 'RESEARCHER'] },
+            { to: '/explore', Icon: Icons.Search, label: 'Explore Startups', roles: ['INVESTOR'] },
             { to: '/my-investments', Icon: Icons.TrendingUp, label: 'My Investments', roles: ['INVESTOR'] },
-        ],
-    },
-    {
-        section: 'Research',
-        items: [
-            { to: '/research', Icon: Icons.Flask, label: 'Research Hub', roles: ['RESEARCHER'] },
-        ],
-    },
-    {
-        section: 'Mentorship',
-        items: [
-            { to: '/mentors', Icon: Icons.GraduationCap, label: 'Mentors', roles: ['STARTUP', 'MENTOR', 'ADMIN'] },
         ],
     },
     {
@@ -152,12 +142,6 @@ const NAV = [
             { to: '/messages', Icon: Icons.MessageSquare, label: 'Messages' },
             { to: '/forum', Icon: Icons.Globe, label: 'Forum' },
             { to: '/notifications', Icon: Icons.Bell, label: 'Notifications' },
-        ],
-    },
-    {
-        section: 'Insights',
-        items: [
-            { to: '/analytics', Icon: Icons.BarChart, label: 'Analytics' },
         ],
     },
 ];

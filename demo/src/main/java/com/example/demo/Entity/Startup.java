@@ -112,6 +112,9 @@ public class Startup {
     private Double cashBalance = 0.0;
 
     @Column(columnDefinition = "double default 0.0")
+    private Double initialCashBalance = 0.0;
+
+    @Column(columnDefinition = "double default 0.0")
     private Double monthlyBurnRate = 0.0;
 
     @Column(columnDefinition = "integer default 12")

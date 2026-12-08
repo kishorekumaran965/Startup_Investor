@@ -39,20 +39,6 @@ public class MentorServiceImpl implements MentorService {
 
     @Override
     public List<MentorResponseDTO> getAllMentors() {
-        // Sync existing users with MENTOR role who don't have a profile yet
-        List<User> mentorUsers = userRepository.findAll().stream()
-                .filter(u -> u.getRole() == com.example.demo.Entity.Role.MENTOR)
-                .collect(Collectors.toList());
-
-        for (User u : mentorUsers) {
-            if (mentorRepository.findByUserId(u.getId()).isEmpty()) {
-                Mentor m = new Mentor();
-                m.setUser(u);
-                m.setStatus("APPROVED"); // Auto-approve existing ones for now
-                mentorRepository.save(m);
-            }
-        }
-
         return mentorRepository.findAll().stream()
                 .map(this::mapToDTO)
                 .collect(Collectors.toList());
