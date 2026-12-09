@@ -36,6 +36,7 @@ public class DocumentServiceImpl implements DocumentService {
     private final DocumentPermissionRepositary documentPermissionRepository;
     private final StartupRepositary startupRepository;
     private final UserRepositary userRepository;
+    private final RagPythonClient ragPythonClient;
 
     private final Path fileStorageLocation = Paths.get("uploads/documents").toAbsolutePath().normalize();
 
@@ -72,6 +73,20 @@ public class DocumentServiceImpl implements DocumentService {
         document.setUploadDate(LocalDateTime.now());
 
         Document savedDocument = documentRepository.save(document);
+
+        // Sync supported document formats with AI Advisor RAG vector store
+        String lowerName = originalFileName.toLowerCase();
+        String ext = lowerName.contains(".") ? lowerName.substring(lowerName.lastIndexOf('.') + 1) : "";
+        if (java.util.Set.of("pdf", "docx", "pptx", "txt").contains(ext)) {
+            ragPythonClient.ingestDocument(
+                    "vault_" + savedDocument.getId(),
+                    startupId,
+                    savedDocument.getName(),
+                    savedDocument.getFilePath(),
+                    ext
+            );
+        }
+
         return convertToDTO(savedDocument);
     }
 
@@ -88,6 +103,8 @@ public class DocumentServiceImpl implements DocumentService {
     public void deleteDocument(Long documentId) {
         Document document = documentRepository.findById(documentId)
                 .orElseThrow(() -> new RuntimeException("Document not found with id " + documentId));
+
+        ragPythonClient.deleteDocument("vault_" + documentId);
 
         try {
             Files.deleteIfExists(Paths.get(document.getFilePath()));

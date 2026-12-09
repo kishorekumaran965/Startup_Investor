@@ -63,11 +63,18 @@ public class RagPythonClient {
     }
 
     public Map<String, Object> query(Long startupId, String question, List<Map<String, String>> history) {
+        return query(startupId, question, history, null);
+    }
+
+    public Map<String, Object> query(Long startupId, String question, List<Map<String, String>> history, List<String> allowedDocIds) {
         try {
             Map<String, Object> body = new HashMap<>();
             body.put("startup_id", startupId);
             body.put("question", question);
             body.put("conversation_history", history);
+            if (allowedDocIds != null) {
+                body.put("allowed_doc_ids", allowedDocIds);
+            }
 
             HttpEntity<Map<String, Object>> request = new HttpEntity<>(body, getHeaders());
             ResponseEntity<Map> response = restTemplate.postForEntity(

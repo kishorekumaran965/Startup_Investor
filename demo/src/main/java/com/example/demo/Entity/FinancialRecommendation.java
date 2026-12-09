@@ -35,6 +35,18 @@ public class FinancialRecommendation {
     @Column(columnDefinition = "TEXT")
     private String description;
 
+    @Column(columnDefinition = "TEXT")
+    private String problem;
+
+    @Column(columnDefinition = "TEXT")
+    private String whyItMatters;
+
+    @Column(columnDefinition = "TEXT")
+    private String suggestedAction;
+
+    @Column(columnDefinition = "TEXT")
+    private String expectedBenefit;
+
     @Column(length = 80)
     private String targetMetric;
 

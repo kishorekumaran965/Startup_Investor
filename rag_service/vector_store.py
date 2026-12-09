@@ -106,32 +106,33 @@ def search(
     startup_id: int,
     top_k: int = 5,
     threshold: float = 0.35,
+    allowed_doc_ids: Optional[List[str]] = None,
 ) -> List[Dict]:
     """
-    Semantic search within the given startup's documents.
-
-    Returns a list of result dicts sorted by relevance (highest first):
-        {
-            "text": str,
-            "doc_id": str,
-            "document_name": str,
-            "page_number": int,
-            "chunk_index": int,
-            "score": float,     # cosine similarity (0–1)
-        }
-
-    Only results with score >= threshold are returned.
+    Semantic search within the given startup's documents (optionally restricted to allowed_doc_ids).
     """
     col = _require_collection()
 
     if col.count() == 0:
         return []
 
+    if allowed_doc_ids is not None:
+        if len(allowed_doc_ids) == 0:
+            return []
+        where_filter: Dict = {
+            "$and": [
+                {"startup_id": {"$eq": startup_id}},
+                {"doc_id": {"$in": allowed_doc_ids}},
+            ]
+        }
+    else:
+        where_filter = {"startup_id": {"$eq": startup_id}}
+
     # ChromaDB cosine distance = 1 - cosine_similarity
     results = col.query(
         query_embeddings=[query_embedding],
         n_results=min(top_k * 2, max(col.count(), 1)),  # over-fetch, then filter
-        where={"startup_id": {"$eq": startup_id}},
+        where=where_filter,
         include=["documents", "metadatas", "distances"],
     )
 
@@ -158,7 +159,28 @@ def search(
 
     # Sort descending by score and trim to top_k
     hits.sort(key=lambda x: x["score"], reverse=True)
-    return hits[:top_k]
+    if hits:
+        return hits[:top_k]
+
+    # Fallback for broad/summary queries (e.g. "give me a summary"):
+    # Return top representative chunks from the authorized scope instead of 0 chunks.
+    if results and documents_list[0]:
+        fallback_hits: List[Dict] = []
+        for doc, meta, dist in zip(documents_list[0], metadatas_list[0], distances_list[0]):
+            fallback_hits.append(
+                {
+                    "text": doc,
+                    "doc_id": meta.get("doc_id", ""),
+                    "document_name": meta.get("document_name", ""),
+                    "page_number": meta.get("page_number", 1),
+                    "chunk_index": meta.get("chunk_index", 0),
+                    "score": round(max(0.0, 1.0 - dist), 4),
+                }
+            )
+        fallback_hits.sort(key=lambda x: (x["page_number"], x["chunk_index"]))
+        return fallback_hits[:top_k]
+
+    return []
 
 
 # ---------------------------------------------------------------------------

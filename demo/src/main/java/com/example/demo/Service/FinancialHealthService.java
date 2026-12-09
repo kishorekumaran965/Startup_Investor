@@ -22,4 +22,5 @@ public interface FinancialHealthService {
     List<Map<String, Object>> getRevenueForecasts(Long startupId, String authEmail);
     List<Map<String, Object>> getAnomalies(Long startupId, String authEmail);
     List<Map<String, Object>> getRecommendations(Long startupId, String authEmail);
+    Map<String, Object> getInvestorHealthOverview(Long startupId, String authEmail);
 }

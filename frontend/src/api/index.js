@@ -318,6 +318,7 @@ export const financialHealthApi = {
     getHistory: (startupId) => api.get(`/financial-health/records/history/${startupId}`),
     analyze: (startupId) => api.post(`/financial-health/analyze/${startupId}`),
     getLatestAnalysis: (startupId) => api.get(`/financial-health/analysis/${startupId}`),
+    getInvestorOverview: (startupId) => api.get(`/financial-health/investor-overview/${startupId}`),
 };
 
 // AI Financial Document Extraction

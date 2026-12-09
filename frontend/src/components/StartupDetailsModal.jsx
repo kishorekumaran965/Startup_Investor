@@ -1,14 +1,19 @@
 import React, { useEffect, useState } from 'react';
-import { financialApi } from '../api';
+import { financialApi, financialHealthApi } from '../api';
 
 export default function StartupDetailsModal({ startup, onClose, onExpressInterest, onViewTimeline, onOpenChat, isInvestor }) {
   const [authFinSummary, setAuthFinSummary] = useState(null);
+  const [healthOverview, setHealthOverview] = useState(null);
+  const [showInvestorDetails, setShowInvestorDetails] = useState(false);
 
   useEffect(() => {
     if (!startup?.id || !isInvestor) return;
     financialApi.getInvestorSummary(startup.id)
       .then(setAuthFinSummary)
       .catch(() => setAuthFinSummary(null));
+    financialHealthApi.getInvestorOverview(startup.id)
+      .then(setHealthOverview)
+      .catch(() => setHealthOverview(null));
   }, [startup?.id, isInvestor]);
 
   if (!startup) return null;
@@ -299,67 +304,122 @@ export default function StartupDetailsModal({ startup, onClose, onExpressInteres
             </div>
           </div>
 
-          {/* Investor Authorized Financial Summary (respecting founder's sharing permissions) */}
-          {isInvestor && authFinSummary && (
+          {/* Investor Concise Financial Health Overview + Expandable Detailed Summary */}
+          {isInvestor && (healthOverview || authFinSummary) && (
             <div style={{ marginTop: '20px', padding: '16px', borderRadius: '12px', background: 'rgba(76, 201, 240, 0.05)', border: '1px solid rgba(76, 201, 240, 0.2)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--teal, #4cc9f0)' }}>
-                  🔐 Authorized Financial Management Summary
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
+                <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--teal, #4cc9f0)' }}>
+                  🧠 Investor Financial Health Overview
                 </span>
-                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted, #94a3b8)' }}>
-                  {authFinSummary.authorized ? 'Founder-Approved Metrics' : 'Restricted by Founder'}
-                </span>
+                {(authFinSummary?.authorized || healthOverview?.authorized) && (
+                  <button
+                    type="button"
+                    onClick={() => setShowInvestorDetails(!showInvestorDetails)}
+                    style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', fontSize: '0.74rem', padding: '4px 10px', borderRadius: '6px', cursor: 'pointer' }}
+                  >
+                    {showInvestorDetails ? '▲ Hide Detailed Analysis' : '▼ Expand Detailed Analysis'}
+                  </button>
+                )}
               </div>
 
-              {!authFinSummary.authorized ? (
+              {healthOverview && !healthOverview.authorized && authFinSummary && !authFinSummary.authorized ? (
                 <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-muted, #94a3b8)' }}>
-                  {authFinSummary.message || 'Detailed financial management metrics are private.'}
+                  {healthOverview.message || authFinSummary.message || 'Detailed financial health metrics are currently private.'}
                 </p>
               ) : (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '10px' }}>
-                  {authFinSummary.totalRevenue !== undefined && (
-                    <div style={{ background: 'rgba(255,255,255,0.03)', padding: '10px', borderRadius: '8px' }}>
-                      <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Total Revenue</div>
-                      <div style={{ fontSize: '0.98rem', fontWeight: 700, color: '#00f5d4' }}>{formatCurrency(authFinSummary.totalRevenue)}</div>
-                    </div>
-                  )}
-                  {authFinSummary.totalExpenses !== undefined && (
-                    <div style={{ background: 'rgba(255,255,255,0.03)', padding: '10px', borderRadius: '8px' }}>
-                      <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Total Expenses</div>
-                      <div style={{ fontSize: '0.98rem', fontWeight: 700, color: '#f72585' }}>{formatCurrency(authFinSummary.totalExpenses)}</div>
-                    </div>
-                  )}
-                  {authFinSummary.currentCashBalance !== undefined && (
-                    <div style={{ background: 'rgba(255,255,255,0.03)', padding: '10px', borderRadius: '8px' }}>
-                      <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Cash Balance</div>
-                      <div style={{ fontSize: '0.98rem', fontWeight: 700, color: '#4cc9f0' }}>{formatCurrency(authFinSummary.currentCashBalance)}</div>
-                    </div>
-                  )}
-                  {authFinSummary.currentCashBalance !== undefined && (
-                    <div style={{ background: 'rgba(255,255,255,0.03)', padding: '10px', borderRadius: '8px' }}>
-                      <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Est. Runway</div>
-                      <div style={{ fontSize: '0.98rem', fontWeight: 700, color: '#fff' }}>
-                        {authFinSummary.estimatedRunwayMonths != null ? `${authFinSummary.estimatedRunwayMonths} Mo` : 'Cash Positive'}
+                <>
+                  {/* Concise 4-metric Investor Summary */}
+                  {healthOverview?.authorized && healthOverview?.hasAnalysis && (
+                    <>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))', gap: '10px', marginBottom: '12px' }}>
+                        {healthOverview.healthScore !== undefined && (
+                          <div style={{ background: 'rgba(255,255,255,0.03)', padding: '10px', borderRadius: '8px' }}>
+                            <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Health Score</div>
+                            <div style={{ fontSize: '1rem', fontWeight: 700, color: '#00f5d4' }}>
+                              {healthOverview.healthScore}/100 ({healthOverview.healthClassification})
+                            </div>
+                          </div>
+                        )}
+                        {healthOverview.riskClassification && (
+                          <div style={{ background: 'rgba(255,255,255,0.03)', padding: '10px', borderRadius: '8px' }}>
+                            <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Financial Risk</div>
+                            <div style={{ fontSize: '1rem', fontWeight: 700, color: healthOverview.riskClassification === 'Low Risk' ? '#00f5d4' : healthOverview.riskClassification === 'Moderate Risk' ? '#fca311' : '#f72585' }}>
+                              {healthOverview.riskClassification}
+                            </div>
+                          </div>
+                        )}
+                        {healthOverview.revenueGrowthPct !== undefined && (
+                          <div style={{ background: 'rgba(255,255,255,0.03)', padding: '10px', borderRadius: '8px' }}>
+                            <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Revenue Growth</div>
+                            <div style={{ fontSize: '1rem', fontWeight: 700, color: healthOverview.revenueGrowthPct >= 0 ? '#00f5d4' : '#fca311' }}>
+                              {healthOverview.revenueGrowthPct >= 0 ? '+' : ''}{healthOverview.revenueGrowthPct}%
+                            </div>
+                          </div>
+                        )}
+                        {healthOverview.cashRunwayMonths !== undefined && (
+                          <div style={{ background: 'rgba(255,255,255,0.03)', padding: '10px', borderRadius: '8px' }}>
+                            <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Cash Runway</div>
+                            <div style={{ fontSize: '1rem', fontWeight: 700, color: '#4cc9f0' }}>
+                              {healthOverview.cashRunwayMonths != null ? `${healthOverview.cashRunwayMonths} Months` : 'Sustainable'}
+                            </div>
+                          </div>
+                        )}
                       </div>
-                    </div>
-                  )}
-                  {authFinSummary.netProfitLoss !== undefined && (
-                    <div style={{ background: 'rgba(255,255,255,0.03)', padding: '10px', borderRadius: '8px' }}>
-                      <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Net Profit / Loss</div>
-                      <div style={{ fontSize: '0.98rem', fontWeight: 700, color: authFinSummary.netProfitLoss >= 0 ? '#00f5d4' : '#fca311' }}>
-                        {formatCurrency(authFinSummary.netProfitLoss)}
+
+                      {/* Key Strengths & Major Concerns */}
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '10px', marginBottom: showInvestorDetails ? '12px' : 0 }}>
+                        {healthOverview.keyStrengths?.length > 0 && (
+                          <div style={{ background: 'rgba(0,245,212,0.05)', padding: '10px 12px', borderRadius: '8px', fontSize: '0.78rem' }}>
+                            <div style={{ fontWeight: 700, color: '#00f5d4', marginBottom: '4px' }}>✓ Key Financial Strengths</div>
+                            <ul style={{ margin: 0, paddingLeft: '16px', color: '#cbd5e1' }}>
+                              {healthOverview.keyStrengths.map((s, i) => <li key={i}>{s}</li>)}
+                            </ul>
+                          </div>
+                        )}
+                        {healthOverview.majorConcerns?.length > 0 && (
+                          <div style={{ background: 'rgba(247,37,133,0.05)', padding: '10px 12px', borderRadius: '8px', fontSize: '0.78rem' }}>
+                            <div style={{ fontWeight: 700, color: '#f72585', marginBottom: '4px' }}>⚠ Major Financial Concerns</div>
+                            <ul style={{ margin: 0, paddingLeft: '16px', color: '#cbd5e1' }}>
+                              {healthOverview.majorConcerns.map((c, i) => <li key={i}>{c}</li>)}
+                            </ul>
+                          </div>
+                        )}
                       </div>
+                    </>
+                  )}
+
+                  {/* Expandable Detailed Financial Summary */}
+                  {showInvestorDetails && authFinSummary?.authorized && (
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '10px', paddingTop: '10px', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+                      {authFinSummary.totalRevenue !== undefined && (
+                        <div style={{ background: 'rgba(255,255,255,0.03)', padding: '10px', borderRadius: '8px' }}>
+                          <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Total Revenue</div>
+                          <div style={{ fontSize: '0.98rem', fontWeight: 700, color: '#00f5d4' }}>{formatCurrency(authFinSummary.totalRevenue)}</div>
+                        </div>
+                      )}
+                      {authFinSummary.totalExpenses !== undefined && (
+                        <div style={{ background: 'rgba(255,255,255,0.03)', padding: '10px', borderRadius: '8px' }}>
+                          <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Total Expenses</div>
+                          <div style={{ fontSize: '0.98rem', fontWeight: 700, color: '#f72585' }}>{formatCurrency(authFinSummary.totalExpenses)}</div>
+                        </div>
+                      )}
+                      {authFinSummary.currentCashBalance !== undefined && (
+                        <div style={{ background: 'rgba(255,255,255,0.03)', padding: '10px', borderRadius: '8px' }}>
+                          <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Cash Balance</div>
+                          <div style={{ fontSize: '0.98rem', fontWeight: 700, color: '#4cc9f0' }}>{formatCurrency(authFinSummary.currentCashBalance)}</div>
+                        </div>
+                      )}
+                      {authFinSummary.netProfitLoss !== undefined && (
+                        <div style={{ background: 'rgba(255,255,255,0.03)', padding: '10px', borderRadius: '8px' }}>
+                          <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Net Profit / Loss</div>
+                          <div style={{ fontSize: '0.98rem', fontWeight: 700, color: authFinSummary.netProfitLoss >= 0 ? '#00f5d4' : '#fca311' }}>
+                            {formatCurrency(authFinSummary.netProfitLoss)}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
-                  {authFinSummary.stabilityStatus && (
-                    <div style={{ background: 'rgba(255,255,255,0.03)', padding: '10px', borderRadius: '8px' }}>
-                      <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>AI Stability</div>
-                      <div style={{ fontSize: '0.98rem', fontWeight: 700, color: '#4cc9f0' }}>
-                        {authFinSummary.stabilityStatus} ({authFinSummary.stabilityScore}/100)
-                      </div>
-                    </div>
-                  )}
-                </div>
+                </>
               )}
             </div>
           )}

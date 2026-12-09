@@ -32,6 +32,7 @@ public class FinancialHealthServiceImpl implements FinancialHealthService {
     private final FinancialAnomalyRepositary anomalyRepository;
     private final FinancialRecommendationRepositary recommendationRepository;
     private final FinancialModelVersionRepositary modelVersionRepository;
+    private final FinancialSharingPermissionRepositary sharingPermissionRepository;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final RestTemplate restTemplate = new RestTemplate();
@@ -305,6 +306,10 @@ public class FinancialHealthServiceImpl implements FinancialHealthService {
             fr.setPriority(String.valueOf(row.getOrDefault("priority", "MEDIUM")));
             fr.setTitle(String.valueOf(row.getOrDefault("title", "Recommendation")));
             fr.setDescription(String.valueOf(row.getOrDefault("description", "")));
+            fr.setProblem(row.get("problem") != null ? String.valueOf(row.get("problem")) : null);
+            fr.setWhyItMatters(row.get("why_it_matters") != null ? String.valueOf(row.get("why_it_matters")) : null);
+            fr.setSuggestedAction(row.get("suggested_action") != null ? String.valueOf(row.get("suggested_action")) : null);
+            fr.setExpectedBenefit(row.get("expected_benefit") != null ? String.valueOf(row.get("expected_benefit")) : null);
             fr.setTargetMetric(String.valueOf(row.getOrDefault("target_metric", "")));
             fr.setCreatedAt(LocalDateTime.now());
             recommendationRepository.save(fr);
@@ -406,6 +411,10 @@ public class FinancialHealthServiceImpl implements FinancialHealthService {
             m.put("priority", r.getPriority());
             m.put("title", r.getTitle());
             m.put("description", r.getDescription());
+            m.put("problem", r.getProblem());
+            m.put("whyItMatters", r.getWhyItMatters());
+            m.put("suggestedAction", r.getSuggestedAction());
+            m.put("expectedBenefit", r.getExpectedBenefit());
             m.put("targetMetric", r.getTargetMetric());
             return m;
         }).collect(Collectors.toList()));
@@ -458,6 +467,89 @@ public class FinancialHealthServiceImpl implements FinancialHealthService {
     public List<Map<String, Object>> getRecommendations(Long startupId, String authEmail) {
         FinancialHealthAnalysisDTO a = getLatestAnalysis(startupId, authEmail);
         return a != null ? a.getRecommendations() : List.of();
+    }
+
+    @Override
+    public Map<String, Object> getInvestorHealthOverview(Long startupId, String authEmail) {
+        userRepository.findByEmail(authEmail)
+                .orElseThrow(() -> new RuntimeException("Authenticated user not found"));
+        Startup startup = startupRepository.findById(startupId)
+                .orElseThrow(() -> new RuntimeException("Startup not found"));
+
+        FinancialSharingPermission perm = sharingPermissionRepository.findByStartupId(startupId).orElse(null);
+        boolean allowAi = perm != null && perm.isShareAiHealthInsights();
+        boolean allowRunway = perm != null && perm.isShareCashFlowAndRunway();
+        boolean allowRevenue = perm != null && perm.isShareRevenueSummary();
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("startupId", startupId);
+        out.put("startupName", startup.getName());
+
+        if (!allowAi && !allowRunway && !allowRevenue) {
+            out.put("authorized", false);
+            out.put("message", "Detailed financial health analytics are currently restricted by the founder.");
+            return out;
+        }
+
+        out.put("authorized", true);
+        Optional<FinancialPrediction> predOpt = predictionRepository.findTopByStartupIdOrderByAnalyzedAtDesc(startupId);
+        List<StartupFinancialRecord> hist = recordRepository.findByStartupIdOrderByRecordMonthAsc(startupId);
+
+        if (predOpt.isEmpty()) {
+            out.put("hasAnalysis", false);
+            return out;
+        }
+
+        FinancialPrediction pred = predOpt.get();
+        out.put("hasAnalysis", true);
+
+        if (allowAi) {
+            out.put("healthScore", pred.getHealthScore());
+            out.put("healthClassification", pred.getHealthClassification());
+            String riskLevel = pred.getDistressRiskLevel();
+            out.put("riskClassification", "Medium".equalsIgnoreCase(riskLevel) ? "Moderate Risk" : riskLevel + " Risk");
+            out.put("summaryExplanation", pred.getShapSummaryText());
+
+            try {
+                List<Map<String, Object>> factors = objectMapper.readValue(
+                        pred.getShapFactorsJson(), new TypeReference<List<Map<String, Object>>>() {});
+                List<String> strengths = factors.stream()
+                        .filter(f -> "REDUCES_RISK".equals(f.get("impact")))
+                        .limit(3)
+                        .map(f -> String.valueOf(f.get("label")))
+                        .collect(Collectors.toList());
+                List<String> concerns = factors.stream()
+                        .filter(f -> "INCREASES_RISK".equals(f.get("impact")))
+                        .limit(3)
+                        .map(f -> String.valueOf(f.get("label")))
+                        .collect(Collectors.toList());
+                out.put("keyStrengths", strengths);
+                out.put("majorConcerns", concerns);
+            } catch (Exception ignored) {
+                out.put("keyStrengths", List.of());
+                out.put("majorConcerns", List.of());
+            }
+        }
+
+        if (allowRunway) {
+            out.put("cashRunwayMonths", pred.getCashRunwayMonths());
+            out.put("estimatedDepletionDate", pred.getEstimatedDepletionDate());
+            if (!hist.isEmpty()) {
+                StartupFinancialRecord latest = hist.get(hist.size() - 1);
+                out.put("currentCashBalance", latest.getCurrentCashBalance());
+                out.put("monthlyBurnRate", latest.getMonthlyCashBurnRate());
+            }
+        }
+
+        if (allowRevenue && hist.size() >= 2) {
+            double prevRev = nz(hist.get(hist.size() - 2).getMonthlyRevenue());
+            double currRev = nz(hist.get(hist.size() - 1).getMonthlyRevenue());
+            if (prevRev > 0) {
+                out.put("revenueGrowthPct", round2(((currRev - prevRev) / prevRev) * 100.0));
+            }
+        }
+
+        return out;
     }
 
     private double toDouble(Object o) {

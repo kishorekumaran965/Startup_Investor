@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { usersApi, aiApi } from '../api';
+import { usersApi, aiApi, documentsApi } from '../api';
 
 // ─── Simple markdown bold renderer ───────────────────────────────────────────
 function RenderMarkdown({ text }) {
@@ -278,10 +279,12 @@ function UploadModal({ onClose, onUploaded, startupId }) {
 // ─── Main Page ────────────────────────────────────────────────────────────────
 export default function AiAdvisorPage() {
     const { user } = useAuth();
+    const [searchParams] = useSearchParams();
 
     const [myStartups, setMyStartups] = useState([]);
     const [startupId, setStartupId] = useState(null);
     const [documents, setDocuments] = useState([]);
+    const [selectedDocIds, setSelectedDocIds] = useState([]);
     const [conversations, setConversations] = useState([]);
     const [activeConv, setActiveConv] = useState(null);   // { id, title, messages[] }
     const [messages, setMessages] = useState([]);
@@ -297,20 +300,48 @@ export default function AiAdvisorPage() {
     const pollRef = useRef(null);
 
     const isStartup = user?.role === 'STARTUP';
+    const isInvestor = user?.role === 'INVESTOR';
     const isAdmin = user?.role === 'ADMIN';
-    const canUse = isStartup || isAdmin;
+    const canUse = isStartup || isInvestor || isAdmin;
 
-    // ── Load startups ────────────────────────────────────────────────────────
+    // ── Load startups (for Startup: own startups; for Investor: startups with shared docs) ──
     useEffect(() => {
         if (!canUse || !user?.id) { setPageLoading(false); return; }
-        usersApi.getStartups(user.id)
-            .then(s => {
-                setMyStartups(s);
-                if (s.length > 0) setStartupId(s[0].id);
-            })
-            .catch(e => setError(e.message))
-            .finally(() => setPageLoading(false));
-    }, [user?.id]);
+        const paramStartupId = searchParams.get('startupId');
+        const paramDocId = searchParams.get('docId');
+
+        if (isInvestor) {
+            documentsApi.getSharedForInvestor(user.id)
+                .then(sharedDocs => {
+                    const startupMap = new Map();
+                    (Array.isArray(sharedDocs) ? sharedDocs : []).forEach(d => {
+                        if (d.startupId && !startupMap.has(d.startupId)) {
+                            startupMap.set(d.startupId, { id: d.startupId, name: d.startupName || `Startup #${d.startupId}` });
+                        }
+                    });
+                    const list = Array.from(startupMap.values());
+                    setMyStartups(list);
+                    if (list.length > 0) {
+                        const matched = paramStartupId && list.some(s => String(s.id) === paramStartupId);
+                        setStartupId(matched ? Number(paramStartupId) : list[0].id);
+                        if (paramDocId) setSelectedDocIds([paramDocId]);
+                    }
+                })
+                .catch(e => setError(e.message))
+                .finally(() => setPageLoading(false));
+        } else {
+            usersApi.getStartups(user.id)
+                .then(s => {
+                    setMyStartups(s);
+                    if (s.length > 0) {
+                        const matched = paramStartupId && s.some(st => String(st.id) === paramStartupId);
+                        setStartupId(matched ? Number(paramStartupId) : s[0].id);
+                    }
+                })
+                .catch(e => setError(e.message))
+                .finally(() => setPageLoading(false));
+        }
+    }, [user?.id, isInvestor]);
 
     // ── Load docs + conversations when startup changes ───────────────────────
     const loadDocuments = useCallback(async () => {
@@ -383,6 +414,7 @@ export default function AiAdvisorPage() {
                 startupId,
                 conversationId: activeConv?.id ?? null,
                 question: q,
+                ...(selectedDocIds.length > 0 ? { documentIds: selectedDocIds } : {}),
             });
 
             // Update active conversation
@@ -452,9 +484,13 @@ export default function AiAdvisorPage() {
         return (
             <div className="page-container" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh' }}>
                 <div style={{ textAlign: 'center', maxWidth: 480 }}>
-                    <div style={{ fontSize: 48, marginBottom: 16 }}>🚀</div>
-                    <h2 style={{ marginBottom: 10 }}>No Startups Found</h2>
-                    <p style={{ color: 'var(--text-2)' }}>Create a startup in "My Ideas" to unlock the AI Advisor.</p>
+                    <div style={{ fontSize: 48, marginBottom: 16 }}>{isInvestor ? '🔒' : '🚀'}</div>
+                    <h2 style={{ marginBottom: 10 }}>{isInvestor ? 'No Shared Documents Yet' : 'No Startups Found'}</h2>
+                    <p style={{ color: 'var(--text-2)' }}>
+                        {isInvestor
+                            ? 'When a startup shares documents with you in the Document Vault, you can select them here and ask the AI Advisor questions.'
+                            : 'Create a startup in "My Ideas" to unlock the AI Advisor.'}
+                    </p>
                 </div>
             </div>
         );
@@ -513,12 +549,12 @@ export default function AiAdvisorPage() {
                     </button>
 
                     {/* Startup selector */}
-                    {myStartups.length > 1 && (
+                    {myStartups.length > 0 && (
                         <select
                             className="form-select"
                             style={{ marginTop: 10, fontSize: 12 }}
                             value={startupId || ''}
-                            onChange={e => { setStartupId(Number(e.target.value)); startNewChat(); }}
+                            onChange={e => { setStartupId(Number(e.target.value)); setSelectedDocIds([]); startNewChat(); }}
                         >
                             {myStartups.map(s => (
                                 <option key={s.id} value={s.id}>{s.name}</option>
@@ -585,17 +621,31 @@ export default function AiAdvisorPage() {
                         </div>
                         {docsExpanded && (
                             <>
-                                <button
-                                    className="btn btn-secondary"
-                                    style={{ width: '100%', fontSize: 12, padding: '7px 0', marginBottom: 6 }}
-                                    onClick={() => setShowUpload(true)}
-                                >
-                                    + Upload Document
-                                </button>
-                                {documents.length === 0 && (
-                                    <div style={{ fontSize: 12, color: 'var(--text-3)', padding: '4px 8px' }}>No documents yet</div>
+                                {!isInvestor && (
+                                    <button
+                                        className="btn btn-secondary"
+                                        style={{ width: '100%', fontSize: 12, padding: '7px 0', marginBottom: 6 }}
+                                        onClick={() => setShowUpload(true)}
+                                    >
+                                        + Upload Document
+                                    </button>
                                 )}
-                                {documents.map(doc => (
+                                {isInvestor && documents.length > 0 && (
+                                    <div style={{ fontSize: 10, color: 'var(--text-3)', padding: '2px 8px 6px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                        <span>{selectedDocIds.length === 0 ? 'Scope: All shared docs' : `Scope: ${selectedDocIds.length} selected`}</span>
+                                        {selectedDocIds.length > 0 && (
+                                            <button type="button" onClick={() => setSelectedDocIds([])} style={{ background: 'none', border: 'none', color: 'var(--teal)', fontSize: 10, cursor: 'pointer' }}>All</button>
+                                        )}
+                                    </div>
+                                )}
+                                {documents.length === 0 && (
+                                    <div style={{ fontSize: 12, color: 'var(--text-3)', padding: '4px 8px' }}>
+                                        {isInvestor ? 'No shared documents for this startup' : 'No documents yet'}
+                                    </div>
+                                )}
+                                {documents.map(doc => {
+                                    const isChecked = selectedDocIds.includes(doc.id);
+                                    return (
                                     <div
                                         key={doc.id}
                                         style={{
@@ -603,13 +653,20 @@ export default function AiAdvisorPage() {
                                             borderRadius: 8,
                                             fontSize: 12,
                                             marginBottom: 2,
-                                            background: 'rgba(255,255,255,0.02)',
-                                            border: '1px solid var(--border)',
+                                            background: isChecked ? 'rgba(76,201,240,0.08)' : 'rgba(255,255,255,0.02)',
+                                            border: isChecked ? '1px solid rgba(76,201,240,0.35)' : '1px solid var(--border)',
                                             display: 'flex',
                                             alignItems: 'center',
                                             gap: 7,
                                         }}
                                     >
+                                        <input
+                                            type="checkbox"
+                                            checked={isChecked}
+                                            title="Filter AI to this document"
+                                            onChange={() => setSelectedDocIds(prev => prev.includes(doc.id) ? prev.filter(id => id !== doc.id) : [...prev, doc.id])}
+                                            style={{ cursor: 'pointer' }}
+                                        />
                                         <StatusDot status={doc.status} />
                                         <div style={{ flex: 1, overflow: 'hidden' }}>
                                             <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text)' }}>
@@ -625,13 +682,16 @@ export default function AiAdvisorPage() {
                                                 </div>
                                             )}
                                         </div>
-                                        <button
-                                            onClick={() => deleteDocument(doc.id)}
-                                            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-3)', padding: '2px 4px', borderRadius: 4, fontSize: 12, flexShrink: 0 }}
-                                            title="Delete"
-                                        >×</button>
+                                        {!isInvestor && (
+                                            <button
+                                                onClick={() => deleteDocument(doc.id)}
+                                                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-3)', padding: '2px 4px', borderRadius: 4, fontSize: 12, flexShrink: 0 }}
+                                                title="Delete"
+                                            >×</button>
+                                        )}
                                     </div>
-                                ))}
+                                    );
+                                })}
                             </>
                         )}
                     </div>

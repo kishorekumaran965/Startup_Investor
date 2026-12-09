@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { documentsApi, usersApi, startupsApi } from '../api';
 import { useAuth } from '../context/AuthContext';
 
@@ -153,6 +154,7 @@ function ShareDocumentModal({ document, onClose }) {
 
 export default function DocumentVaultPage() {
     const { user } = useAuth();
+    const navigate = useNavigate();
     const [documents, setDocuments] = useState([]);
     const [sharedDocs, setSharedDocs] = useState([]);
     const [myStartups, setMyStartups] = useState([]);
@@ -347,6 +349,18 @@ export default function DocumentVaultPage() {
                                         <p>Documents shared by startups for due diligence will appear here.</p>
                                     </div>
                                 ) : (
+                                    <>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
+                                        <span style={{ fontSize: 13, color: 'var(--text-3)' }}>
+                                            {filteredSharedDocs.length} shared document{filteredSharedDocs.length !== 1 ? 's' : ''} available for due diligence
+                                        </span>
+                                        <button
+                                            className="btn btn-secondary btn-sm"
+                                            onClick={() => navigate(`/ai-advisor?startupId=${filteredSharedDocs[0].startupId}`)}
+                                        >
+                                            🤖 Open AI Advisor for Shared Docs
+                                        </button>
+                                    </div>
                                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 20 }}>
                                         {filteredSharedDocs.map(doc => (
                                             <div key={doc.id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 16, padding: '24px' }}>
@@ -369,16 +383,26 @@ export default function DocumentVaultPage() {
                                                     <div style={{ fontSize: 12, color: 'var(--text-3)' }}>Shared by <strong>{doc.startupName}</strong></div>
                                                 </div>
 
-                                                <button 
-                                                    className="btn btn-primary btn-sm" 
-                                                    style={{ marginTop: 'auto' }}
-                                                    onClick={() => handleDownload(doc.id, doc.fileName.split('_').slice(1).join('_'))}
-                                                >
-                                                    Secure Download
-                                                </button>
+                                                <div style={{ display: 'flex', gap: 8, marginTop: 'auto' }}>
+                                                    <button 
+                                                        className="btn btn-primary btn-sm" 
+                                                        style={{ flex: 1 }}
+                                                        onClick={() => handleDownload(doc.id, doc.fileName.split('_').slice(1).join('_'))}
+                                                    >
+                                                        Download
+                                                    </button>
+                                                    <button 
+                                                        className="btn btn-secondary btn-sm" 
+                                                        style={{ flex: 1 }}
+                                                        onClick={() => navigate(`/ai-advisor?startupId=${doc.startupId}&docId=vault_${doc.id}`)}
+                                                    >
+                                                        🤖 Ask AI
+                                                    </button>
+                                                </div>
                                             </div>
                                         ))}
                                     </div>
+                                    </>
                                 )}
                             </div>
                         )}

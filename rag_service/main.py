@@ -278,18 +278,18 @@ async def chat_query(req: ChatRequest):
     # 1. Embed the question
     query_embedding = embed_svc.encode_single(req.question, settings.embedding_model)
 
-    # 2. Retrieve relevant chunks
+    # 2. Retrieve relevant chunks (strictly filtered by allowed_doc_ids when provided)
     retrieved = vs.search(
         query_embedding=query_embedding,
         startup_id=req.startup_id,
         top_k=settings.top_k,
         threshold=settings.relevance_threshold,
+        allowed_doc_ids=req.allowed_doc_ids,
     )
     logger.info("Retrieved %d chunks for startup_id=%d", len(retrieved), req.startup_id)
 
-    # 3. Merge caller-supplied history with our stored history
-    stored_history = _conversation_store.get(req.startup_id, [])
-    effective_history = req.conversation_history if req.conversation_history else stored_history
+    # 3. Use caller-supplied conversation history (never bleed history across different users)
+    effective_history = req.conversation_history if req.conversation_history else []
 
     # 4. Generate answer
     result = llm_client.generate_answer(

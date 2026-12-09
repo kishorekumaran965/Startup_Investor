@@ -126,7 +126,7 @@ const NAV = [
             { to: '/financial-intelligence', Icon: Icons.TrendingUp, label: 'Health & Risk AI', roles: ['STARTUP', 'ADMIN'] },
             { to: '/funding-applications', Icon: Icons.DollarSign, label: 'Funding', roles: ['STARTUP', 'INVESTOR', 'ADMIN'] },
             { to: '/document-vault', Icon: Icons.Lock, label: 'Documents', roles: ['STARTUP', 'INVESTOR', 'ADMIN'] },
-            { to: '/ai-advisor', Icon: Icons.Brain, label: 'AI Advisor', roles: ['STARTUP', 'ADMIN'] },
+            { to: '/ai-advisor', Icon: Icons.Brain, label: 'AI Advisor', roles: ['STARTUP', 'INVESTOR', 'ADMIN'] },
         ],
     },
     {

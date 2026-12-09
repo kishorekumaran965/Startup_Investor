@@ -91,4 +91,9 @@ public class FinancialHealthController {
     public ResponseEntity<List<Map<String, Object>>> getRecommendations(@PathVariable Long startupId, Authentication auth) {
         return ResponseEntity.ok(financialHealthService.getRecommendations(startupId, auth.getName()));
     }
+
+    @GetMapping("/investor-overview/{startupId}")
+    public ResponseEntity<Map<String, Object>> getInvestorOverview(@PathVariable Long startupId, Authentication auth) {
+        return ResponseEntity.ok(financialHealthService.getInvestorHealthOverview(startupId, auth.getName()));
+    }
 }

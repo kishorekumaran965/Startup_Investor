@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import List, Optional
 from pydantic import BaseModel
 
 
@@ -25,6 +25,7 @@ class ChatRequest(BaseModel):
     startup_id: int
     question: str
     conversation_history: list[dict] = []  # [{role: "user/assistant", content: "..."}]
+    allowed_doc_ids: Optional[List[str]] = None  # If provided (e.g. investor), restrict retrieval to these doc_ids
 
 
 class ChatResponse(BaseModel):

@@ -77,21 +77,27 @@ def _chunk_text(
 # ---------------------------------------------------------------------------
 
 def _extract_pdf(file_path: str, chunk_size: int, chunk_overlap: int) -> List[Dict]:
-    try:
-        import fitz  # PyMuPDF
-    except ImportError:
-        raise ImportError("PyMuPDF is required for PDF extraction. Install it with: pip install PyMuPDF")
-
     chunks: List[Dict] = []
     source = Path(file_path).name
     try:
+        import fitz  # PyMuPDF
         doc = fitz.open(file_path)
         for page_num, page in enumerate(doc, start=1):
-            text = page.get_text("text")  # type: ignore[attr-defined]
-            text = _clean_text(text)
+            text = _clean_text(page.get_text("text"))  # type: ignore[attr-defined]
             if text:
                 chunks.extend(_chunk_text(text, page_num, source, chunk_size, chunk_overlap))
         doc.close()
+        return chunks
+    except ImportError:
+        pass
+
+    try:
+        from pypdf import PdfReader
+        reader = PdfReader(file_path)
+        for page_num, page in enumerate(reader.pages, start=1):
+            text = _clean_text(page.extract_text() or "")
+            if text:
+                chunks.extend(_chunk_text(text, page_num, source, chunk_size, chunk_overlap))
     except Exception as exc:
         logger.error("PDF extraction failed for %s: %s", file_path, exc)
         raise

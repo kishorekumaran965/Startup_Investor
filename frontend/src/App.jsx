@@ -145,9 +145,12 @@ function AppRoutes() {
                 <Route path="/change-password" element={<ChangePasswordPage />} />
                 <Route path="/users/:userId" element={<UserProfileViewPage />} />
 
-                {/* AI Advisor & Financial Management - startup founders and admin */}
-                <Route element={<RoleRoute roles={['STARTUP', 'ADMIN']} />}>
+                {/* AI Advisor - startup founders, investors, and admin */}
+                <Route element={<RoleRoute roles={['STARTUP', 'INVESTOR', 'ADMIN']} />}>
                     <Route path="/ai-advisor" element={<AiAdvisorPage />} />
+                </Route>
+                {/* Financial Management - startup founders and admin */}
+                <Route element={<RoleRoute roles={['STARTUP', 'ADMIN']} />}>
                     <Route path="/financials" element={<FinancialManagementPage />} />
                     <Route path="/financial-intelligence" element={<FinancialIntelligencePage />} />
                 </Route>

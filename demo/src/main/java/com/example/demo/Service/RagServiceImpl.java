@@ -33,8 +33,10 @@ public class RagServiceImpl implements RagService {
     private final AiMessageRepositary aiMessageRepositary;
     private final UserRepositary userRepositary;
     private final StartupRepositary startupRepositary;
+    private final DocumentPermissionRepositary documentPermissionRepositary;
     private final RagPythonClient ragPythonClient;
     private final ObjectMapper objectMapper = new ObjectMapper();
+    private final Set<String> syncedVaultDocs = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     private static final Set<String> ALLOWED_TYPES = Set.of("pdf", "docx", "pptx", "txt");
     private static final long MAX_FILE_SIZE = 50L * 1024 * 1024; // 50MB
@@ -124,6 +126,31 @@ public class RagServiceImpl implements RagService {
         return toAiDocumentDTO(aiDocument);
     }
 
+    private List<Document> getAuthorizedSharedDocuments(User investor, Long startupId) {
+        LocalDateTime now = LocalDateTime.now();
+        return documentPermissionRepositary.findByInvestor(investor).stream()
+                .filter(p -> p.getExpiryDate() == null || p.getExpiryDate().isAfter(now))
+                .map(DocumentPermission::getDocument)
+                .filter(d -> d != null && d.getStartup() != null && d.getStartup().getId().equals(startupId))
+                .collect(Collectors.toList());
+    }
+
+    private void ensureVaultDocumentIndexed(Document doc, Long startupId) {
+        String ragId = "vault_" + doc.getId();
+        if (syncedVaultDocs.contains(ragId) || doc.getFilePath() == null) {
+            return;
+        }
+        String fName = doc.getFileName() != null ? doc.getFileName().toLowerCase() : "";
+        String ext = fName.contains(".") ? fName.substring(fName.lastIndexOf('.') + 1) : "";
+        if (ALLOWED_TYPES.contains(ext)) {
+            Map<String, Object> res = ragPythonClient.ingestDocument(ragId, startupId, doc.getName(), doc.getFilePath(), ext);
+            String st = res != null ? String.valueOf(res.getOrDefault("status", "")) : "";
+            if ("completed".equalsIgnoreCase(st) || "success".equalsIgnoreCase(st)) {
+                syncedVaultDocs.add(ragId);
+            }
+        }
+    }
+
     @Override
     @Transactional(readOnly = true)
     public List<AiDocumentDTO> getDocumentsByStartup(Long startupId, String authenticatedUserEmail) {
@@ -131,7 +158,23 @@ public class RagServiceImpl implements RagService {
                 .orElseThrow(() -> new RuntimeException("User not found: " + authenticatedUserEmail));
         Startup startup = startupRepositary.findById(startupId)
                 .orElseThrow(() -> new RuntimeException("Startup not found: " + startupId));
-        if (!startup.getFounder().getId().equals(user.getId())) {
+
+        if (user.getRole() == Role.INVESTOR) {
+            return getAuthorizedSharedDocuments(user, startupId).stream().map(doc -> {
+                AiDocumentDTO dto = new AiDocumentDTO();
+                dto.setId("vault_" + doc.getId());
+                dto.setName(doc.getName());
+                dto.setOriginalFileName(doc.getFileName());
+                dto.setFileType(doc.getFileType());
+                dto.setStatus(ProcessingStatus.COMPLETED);
+                dto.setUploadedAt(doc.getUploadDate());
+                dto.setStartupId(startup.getId());
+                dto.setStartupName(startup.getName());
+                return dto;
+            }).collect(Collectors.toList());
+        }
+
+        if (user.getRole() != Role.ADMIN && !startup.getFounder().getId().equals(user.getId())) {
             throw new SecurityException("You are not authorized to view documents for this startup");
         }
         return aiDocumentRepositary.findByStartup(startup).stream()
@@ -170,13 +213,39 @@ public class RagServiceImpl implements RagService {
 
     @Override
     public ChatResponseDTO chat(ChatRequestDTO request, String authenticatedUserEmail) {
-        // 1. Authorize user
+        // 1. Authorize user & determine allowed document scope
         User user = userRepositary.findByEmail(authenticatedUserEmail)
                 .orElseThrow(() -> new RuntimeException("User not found: " + authenticatedUserEmail));
         Startup startup = startupRepositary.findById(request.getStartupId())
                 .orElseThrow(() -> new RuntimeException("Startup not found: " + request.getStartupId()));
-        if (!startup.getFounder().getId().equals(user.getId())) {
+
+        List<String> allowedDocIds = null;
+        if (user.getRole() == Role.INVESTOR) {
+            List<Document> sharedDocs = getAuthorizedSharedDocuments(user, request.getStartupId());
+            if (sharedDocs.isEmpty()) {
+                throw new SecurityException("Access Denied: No active shared documents found for this startup.");
+            }
+            for (Document d : sharedDocs) {
+                ensureVaultDocumentIndexed(d, request.getStartupId());
+            }
+            Set<String> authorizedSet = sharedDocs.stream()
+                    .map(d -> "vault_" + d.getId())
+                    .collect(Collectors.toSet());
+
+            if (request.getDocumentIds() != null && !request.getDocumentIds().isEmpty()) {
+                allowedDocIds = request.getDocumentIds().stream()
+                        .filter(authorizedSet::contains)
+                        .collect(Collectors.toList());
+                if (allowedDocIds.isEmpty()) {
+                    throw new SecurityException("Access Denied: Selected documents are not shared with you.");
+                }
+            } else {
+                allowedDocIds = new ArrayList<>(authorizedSet);
+            }
+        } else if (user.getRole() != Role.ADMIN && !startup.getFounder().getId().equals(user.getId())) {
             throw new SecurityException("You are not authorized to chat about this startup");
+        } else if (request.getDocumentIds() != null && !request.getDocumentIds().isEmpty()) {
+            allowedDocIds = request.getDocumentIds();
         }
 
         // 2. Load or create conversation
@@ -215,8 +284,8 @@ public class RagServiceImpl implements RagService {
                 })
                 .collect(Collectors.toList());
 
-        // 4. Call Python RAG service
-        Map<String, Object> ragResult = ragPythonClient.query(request.getStartupId(), request.getQuestion(), history);
+        // 4. Call Python RAG service (enforcing allowedDocIds for investors)
+        Map<String, Object> ragResult = ragPythonClient.query(request.getStartupId(), request.getQuestion(), history, allowedDocIds);
 
         // 5. Parse response
         String answer = String.valueOf(ragResult.getOrDefault("answer", "No response from AI service."));
